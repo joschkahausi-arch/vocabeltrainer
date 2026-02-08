@@ -1,0 +1,347 @@
+﻿<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Englisch Vokabeltrainer v2.3</title>
+    <style>
+        :root {
+            --bg-light: #f4f4f4;
+            --bg-dark: #121212;
+            --card-light: #fff;
+            --card-dark: #1e1e1e;
+            --text-light: #000;
+            --text-dark: #fff;
+            --border-light: #ddd;
+            --border-dark: #333;
+        }
+
+        body {
+            font-family: Arial,sans-serif;
+            margin: 0;
+            padding: 0;
+            transition: 0.5s;
+            position: relative;
+        }
+
+            body.dark {
+                background: var(--bg-dark);
+                color: var(--text-dark);
+            }
+
+            body.light {
+                background: var(--bg-light);
+                color: var(--text-light);
+            }
+
+        /* Hintergrund */
+        #bgCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Container */
+        .container {
+            max-width: 600px;
+            margin: 40px auto;
+            background: var(--card-light);
+            padding: 20px;
+            border-radius: 8px;
+            position: relative;
+            z-index: 1;
+            transition: 0.5s;
+        }
+
+        body.dark .container {
+            background: var(--card-dark);
+            color: var(--text-dark);
+        }
+
+        /* Buttons, Inputs */
+        input, select {
+            padding: 6px;
+            border: 1px solid var(--border-light);
+            background: var(--card-light);
+            color: var(--text-light);
+            width: 100%;
+            margin-bottom: 6px;
+            transition: 0.3s;
+        }
+
+        body.dark input, body.dark select {
+            border: 1px solid var(--border-dark);
+            background: var(--card-dark);
+            color: var(--text-dark);
+        }
+
+        button {
+            padding: 8px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .add-btn {
+            background: #4CAF50;
+            color: white;
+            width: 100%;
+        }
+
+        .test-btn {
+            background: #2196F3;
+            color: white;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .toggle-mode {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1px solid #888;
+            background: #fff;
+            cursor: pointer;
+            font-size: 18px;
+            z-index: 2;
+        }
+
+        body.dark .toggle-mode {
+            background: #1e1e1e;
+            border: 1px solid #555;
+            color: #fff;
+        }
+
+        /* Liste */
+        .unit {
+            margin-top: 15px;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px;
+            border-bottom: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+        }
+
+            .delete-btn:hover {
+                color: #e74c3c;
+            }
+
+        /* Test & Summary */
+        #testMode, #summary {
+            display: none;
+            text-align: center;
+        }
+
+        .result {
+            font-weight: bold;
+            margin-top: 6px;
+        }
+
+        .falses {
+            color: #e74c3c;
+            margin-top: 6px;
+        }
+
+        /* Versionsinfo */
+        #versionInfo {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            font-size: 12px;
+            color: #888;
+            z-index: 2;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <button class="toggle-mode" onclick="toggleMode()">🌙</button>
+
+    <div class="container">
+        <h1>Englisch Vokabeltrainer</h1>
+
+        <!-- Lernmodus -->
+        <div id="learnMode">
+            <input id="english" placeholder="Englisch">
+            <input id="german" placeholder="Deutsch">
+            <select id="unit">
+                <option value="1">Unit 1</option>
+                <option value="2">Unit 2</option>
+                <option value="3">Unit 3</option>
+                <option value="4">Unit 4</option>
+                <option value="5">Unit 5</option>
+            </select>
+            <button class="add-btn" onclick="addVocab()">Vokabel hinzufügen</button>
+            <button class="test-btn" onclick="startTest()">🧠 Test starten</button>
+            <input id="search" placeholder="🔍 Suchen..." oninput="renderList()">
+            <div id="units"></div>
+        </div>
+
+        <!-- Testmodus -->
+        <div id="testMode">
+            <h2 id="question"></h2>
+            <input id="answer" placeholder="Antwort eingeben">
+            <button class="add-btn" onclick="checkAnswer()">Antwort prüfen</button>
+            <div class="result" id="feedback"></div>
+            <p>Punkte: <span id="score">0</span></p>
+            <button class="test-btn" onclick="nextQuestion()">Nächste</button>
+            <button class="add-btn" onclick="endTest()">Test beenden</button>
+        </div>
+
+        <!-- Zusammenfassung -->
+        <div id="summary">
+            <h2>Test Zusammenfassung</h2>
+            <p>Richtig: <span id="correctCount">0</span></p>
+            <p>Falsch: <span id="wrongCount">0</span></p>
+            <div class="falses" id="wrongList"></div>
+            <button class="add-btn" onclick="endSummary()">Zurück zur Liste</button>
+        </div>
+
+        <!-- Version -->
+        <div id="versionInfo">Version 2.3 – Joshua</div>
+    </div>
+
+    <script>
+        /* ===== Daten & UI ===== */
+        let vocabularies = JSON.parse(localStorage.getItem("vocabularies") || "[]");
+        let darkMode = localStorage.getItem("darkMode") === "true";
+        if (darkMode) document.body.classList.add("dark"); else document.body.classList.add("light");
+
+        const unitsDiv = document.getElementById("units");
+        const searchInput = document.getElementById("search");
+        const englishInput = document.getElementById("english");
+        const germanInput = document.getElementById("german");
+        const unitSelect = document.getElementById("unit");
+        const learnMode = document.getElementById("learnMode");
+        const testMode = document.getElementById("testMode");
+        const summary = document.getElementById("summary");
+        const question = document.getElementById("question");
+        const answer = document.getElementById("answer");
+        const feedback = document.getElementById("feedback");
+        const scoreSpan = document.getElementById("score");
+        const correctCountSpan = document.getElementById("correctCount");
+        const wrongCountSpan = document.getElementById("wrongCount");
+        const wrongListDiv = document.getElementById("wrongList");
+
+        let current, direction, score = 0, testVocabs = [], askedVocabs = [], wrongVocabs = [];
+
+        /* ===== Dark Mode ===== */
+        function toggleMode() {
+            darkMode = !darkMode;
+            document.body.classList.toggle("dark");
+            document.body.classList.toggle("light");
+            localStorage.setItem("darkMode", darkMode);
+        }
+
+        /* ===== Lernmodus ===== */
+        function addVocab() {
+            if (!englishInput.value || !germanInput.value) return;
+            vocabularies.push({ english: englishInput.value, german: germanInput.value, unit: unitSelect.value });
+            englishInput.value = ""; germanInput.value = "";
+            save();
+        }
+        function deleteVocab(i) { vocabularies.splice(i, 1); save(); }
+        function save() { localStorage.setItem("vocabularies", JSON.stringify(vocabularies)); renderList(); }
+        function renderList() {
+            unitsDiv.innerHTML = "";
+            for (let u = 1; u <= 5; u++) {
+                const list = vocabularies.filter(v => v.unit == u &&
+                    (v.english.toLowerCase().includes(searchInput.value.toLowerCase()) ||
+                        v.german.toLowerCase().includes(searchInput.value.toLowerCase()))
+                );
+                if (list.length === 0) continue;
+                const div = document.createElement("div");
+                div.className = "unit";
+                div.innerHTML = `<h3>Unit ${u}</h3><ul></ul>`;
+                const ul = div.querySelector("ul");
+                list.forEach(v => {
+                    const i = vocabularies.indexOf(v);
+                    ul.innerHTML += `<li><span><b>${v.english}</b> – ${v.german}</span>
+          <button class="delete-btn" ondblclick="deleteVocab(${i})">✖</button></li>`;
+                });
+                unitsDiv.appendChild(div);
+            }
+        }
+
+        /* ===== Testmodus ===== */
+        function startTest() {
+            const selectedUnit = unitSelect.value;
+            testVocabs = vocabularies.filter(v => v.unit == selectedUnit);
+            if (testVocabs.length === 0) { alert("Keine Vokabeln in dieser Unit!"); return; }
+            learnMode.style.display = "none"; testMode.style.display = "block";
+            score = 0; scoreSpan.textContent = score; askedVocabs = []; wrongVocabs = [];
+            nextQuestion();
+        }
+        function nextQuestion() {
+            if (askedVocabs.length === testVocabs.length) { endTestSummary(); return; }
+            feedback.textContent = ""; answer.value = "";
+            let remaining = testVocabs.filter(v => !askedVocabs.includes(v));
+            current = remaining[Math.floor(Math.random() * remaining.length)];
+            direction = Math.random() < 0.5;
+            question.textContent = direction ? `Übersetze (EN → DE): ${current.english}` : `Übersetze (DE → EN): ${current.german}`;
+        }
+        function checkAnswer() {
+            const correct = direction ? current.german : current.english;
+            if (answer.value.trim().toLowerCase() === correct.toLowerCase()) { feedback.textContent = "✅ Richtig!"; score++; scoreSpan.textContent = score; }
+            else { feedback.textContent = `❌ Falsch – richtig: ${correct}`; wrongVocabs.push({ english: current.english, german: current.german }); }
+            askedVocabs.push(current);
+        }
+        function endTestSummary() {
+            testMode.style.display = "none"; summary.style.display = "block";
+            correctCountSpan.textContent = score; wrongCountSpan.textContent = wrongVocabs.length;
+            if (wrongVocabs.length === 0) { wrongListDiv.innerHTML = "Alle richtig!"; }
+            else { wrongListDiv.innerHTML = "<b>Falsch beantwortet:</b><br>"; wrongVocabs.forEach(v => { wrongListDiv.innerHTML += `${v.english} – ${v.german}<br>`; }); }
+        }
+        function endSummary() { summary.style.display = "none"; learnMode.style.display = "block"; }
+
+        renderList();
+
+        /* ===== Lebendiger Hintergrund ===== */
+        const canvas = document.getElementById("bgCanvas");
+        const ctx = canvas.getContext("2d");
+        let particles = [];
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+        for (let i = 0; i < 80; i++) {
+            particles.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2 + 1, dx: (Math.random() - 0.5) * 0.5, dy: (Math.random() - 0.5) * 0.5 });
+        }
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = darkMode ? "rgba(255,255,255,0.3)" : "rgba(0,0,0,0.2)";
+                ctx.fill();
+                p.x += p.dx; p.y += p.dy;
+                if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
+                if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
